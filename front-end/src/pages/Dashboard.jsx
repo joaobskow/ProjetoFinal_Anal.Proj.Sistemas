@@ -1,6 +1,6 @@
 import { useNav, useStore } from '../state/context.js';
 import { Button, Card, Code, EmptyState, Kpi, OrderFlags, OrderStatus, PageHeader, Progress, Table } from '../components/ui.jsx';
-import Gantt from '../components/Gantt.jsx';
+import AgendaCalendar from '../components/AgendaCalendar.jsx';
 import Icon from '../components/Icon.jsx';
 import { formatDate, formatDateLong, formatDays, formatHours, labels, plural } from '../domain/format.js';
 
@@ -73,17 +73,15 @@ export default function Dashboard() {
       </div>
 
       <div className="grid-main-side">
-        <Card
-          title="Programação das ordens abertas"
-          description="Barras do início ao fim previsto; o losango marca a entrega prometida ao cliente."
-          actions={<Button size="sm" variant="ghost" icon="chevronRight" onClick={() => go('programacao')}>Sequenciar</Button>}
-        >
-          {orders.length ? (
-            <Gantt orders={orders} referenceDate={model.referenceDate} onOpen={(order) => go('ordem', order.id)} compact />
-          ) : (
-            <EmptyState title="Nenhuma ordem aberta">Não há ordens abertas para esta linha.</EmptyState>
-          )}
-        </Card>
+        <AgendaCalendar
+          orders={orders}
+          referenceDate={model.referenceDate}
+          onOpen={(order) => go('ordem', order.id)}
+          onReschedule={(order) => openModal('reschedule', { orderId: order.id })}
+          compact
+          heading="Programação das ordens abertas"
+          headingActions={<Button size="sm" variant="ghost" icon="chevronRight" onClick={() => go('programacao')}>Agenda completa</Button>}
+        />
 
         <Card title="Requer atenção" description={alerts.length ? plural(alerts.length, 'ponto', 'pontos') + ' para resolver' : undefined} className="attention-card">
           {alerts.length ? (
