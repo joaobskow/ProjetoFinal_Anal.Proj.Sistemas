@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useNav, useStore } from '../state/context.js';
 import { Button, Callout, Field, Modal } from '../components/ui.jsx';
-import { nextOrderNumber } from '../state/reducer.js';
 import { addDays, formatDateLong, formatNumber, labels, plural, remainingText } from '../domain/format.js';
 
 const estimateDays = (product, quantity, resources) =>
-  product.route.reduce((sum, stage) => {
+  product?.route.reduce((sum, stage) => {
     const capacity = resources.find((resource) => resource.id === stage.resourceId)?.capacityHours ?? 8;
     return sum + Math.ceil((stage.minutes * quantity) / (capacity * 60));
-  }, 0);
+  }, 0) ?? 0;
 
 function CreateOrderModal({ requestId, onClose }) {
   const { model, state, act } = useStore();
@@ -18,33 +17,61 @@ function CreateOrderModal({ requestId, onClose }) {
   const request = source === 'estoque' ? null : model.requestById.get(source);
   const [productId, setProductId] = useState(request?.productId ?? model.products.find((product) => product.active)?.id);
   const product = model.productById.get(request ? request.productId : productId);
-  const suggested = request ? request.plannedQuantity : product.minimumLot;
+  const suggested = request ? request.plannedQuantity : product?.minimumLot ?? 0;
   const [quantity, setQuantity] = useState(suggested);
   const [priority, setPriority] = useState(request?.priority ?? 'normal');
-  const [start, setStart] = useState(state.referenceDate);
-  const [end, setEnd] = useState(addDays(state.referenceDate, estimateDays(product, suggested, model.resources)));
+  const [start, setStart] = useState(state.referenceDate ?? '');
+  const [end, setEnd] = useState(
+    state.referenceDate && product
+      ? addDays(state.referenceDate, estimateDays(product, suggested, model.resources))
+      : '',
+  );
   const [note, setNote] = useState('');
 
   const applySource = (value) => {
     setSource(value);
     const nextRequest = value === 'estoque' ? null : model.requestById.get(value);
     const nextProduct = model.productById.get(nextRequest ? nextRequest.productId : productId);
+    if (!nextProduct) return;
     const nextQuantity = nextRequest ? nextRequest.plannedQuantity : nextProduct.minimumLot;
     setQuantity(nextQuantity);
     setPriority(nextRequest?.priority ?? 'normal');
-    setEnd(addDays(start, estimateDays(nextProduct, nextQuantity, model.resources)));
+    if (start) setEnd(addDays(start, estimateDays(nextProduct, nextQuantity, model.resources)));
   };
 
   const qty = Number(quantity) || 0;
-  const needs = useMemo(() => model.needsFor(product.id, qty), [model, product.id, qty]);
+  const needs = useMemo(
+    () => (product ? model.needsFor(product.id, qty) : []),
+    [model, product, qty],
+  );
   const shortages = needs.filter((need) => need.shortage);
   const errors = {
-    quantity: !Number.isInteger(qty) ? 'Use um número inteiro de unidades' : qty < product.minimumLot ? `Mínimo de ${product.minimumLot} un (lote mínimo)` : null,
-    start: start < state.referenceDate ? 'O início não pode ser antes da emissão' : null,
+    quantity: !product
+      ? 'Cadastre um produto antes de criar ordens'
+      : !Number.isInteger(qty)
+        ? 'Use um número inteiro de unidades'
+        : qty < product.minimumLot
+          ? `Mínimo de ${product.minimumLot} un (lote mínimo)`
+          : null,
+    start: !state.referenceDate
+      ? 'Configure a data de referência antes de criar ordens'
+      : start < state.referenceDate
+        ? 'O início não pode ser antes da emissão'
+        : null,
     end: end < start ? 'O fim deve ser igual ou posterior ao início' : null,
   };
-  const valid = !Object.values(errors).some(Boolean);
+  const valid = Boolean(product && state.referenceDate && !Object.values(errors).some(Boolean));
   const estimate = estimateDays(product, qty, model.resources);
+
+  if (!product) {
+    return (
+      <Modal title="Nova ordem de produção" onClose={onClose} footer={<Button onClick={onClose}>Fechar</Button>}>
+        <Callout tone="info" title="Nenhum produto cadastrado">
+          Cadastre produtos no banco antes de criar ordens de produção.
+        </Callout>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
@@ -52,10 +79,21 @@ function CreateOrderModal({ requestId, onClose }) {
       description={`A ordem nasce como planejada, com emissão em ${formatDateLong(state.referenceDate)}.`}
       onClose={onClose}
       size="lg"
-      onSubmit={() => {
+      onSubmit={async () => {
         if (!valid) return;
-        const numero = nextOrderNumber(state.db.ordens);
-        act('createOrder', { value: { pedido: request?.id ?? null, produto: product.id, quantidade: qty, prioridade: priority, inicio: start, fim: end, observacao: note } });
+        const result = await act('createOrder', {
+          value: {
+            pedido: request?.id ?? null,
+            produto: product.id,
+            quantidade: qty,
+            prioridade: priority,
+            inicio: start,
+            fim: end,
+            observacao: note,
+          },
+        });
+        if (!result.ok) return;
+        const numero = result.value.id;
         onClose();
         notify(`Ordem ${numero} criada como planejada. Libere quando estiver pronta para produzir.`);
         go('ordem', numero);
@@ -63,7 +101,7 @@ function CreateOrderModal({ requestId, onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit" icon="plus" disabled={!valid}>
+          <Button variant="primary" type="submit" icon="plus" disabled={!valid || state.saving}>
             Criar ordem
           </Button>
         </>
@@ -89,14 +127,14 @@ function CreateOrderModal({ requestId, onClose }) {
                 const next = model.productById.get(event.target.value);
                 setProductId(next.id);
                 setQuantity(next.minimumLot);
-                setEnd(addDays(start, estimateDays(next, next.minimumLot, model.resources)));
+                if (start) setEnd(addDays(start, estimateDays(next, next.minimumLot, model.resources)));
               }}
             >
               {model.products
                 .filter((item) => item.active)
                 .map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.id} · {item.name} ({labels.line[item.line].toLowerCase()})
+                    {item.id} · {item.name} ({labels.line[item.line]?.toLowerCase() ?? 'sem linha'})
                   </option>
                 ))}
             </select>
@@ -141,12 +179,17 @@ function CreateOrderModal({ requestId, onClose }) {
           {product.blockedStages.map((stage) => stage.resourceName).join(', ')} está parado.
         </Callout>
       )}
+      {!state.referenceDate && (
+        <Callout tone="warning" title="Data de referência não configurada">
+          Configure a data do sistema no banco antes de criar ordens.
+        </Callout>
+      )}
     </Modal>
   );
 }
 
 function RescheduleModal({ orderId, onClose }) {
-  const { model, act } = useStore();
+  const { model, state, act } = useStore();
   const { notify } = useNav();
   const order = model.orderById.get(orderId);
   const position = model.openOrders.findIndex((item) => item.id === orderId) + 1;
@@ -167,16 +210,26 @@ function RescheduleModal({ orderId, onClose }) {
       title={`Reprogramar ${order.id}`}
       description={`${order.productName} · ${order.requestId ? `entrega do pedido em ${formatDateLong(order.deliveryDate)}` : 'ordem para estoque'}`}
       onClose={onClose}
-      onSubmit={() => {
+      onSubmit={async () => {
         if (!valid) return;
-        act('reschedule', { value: { numero: order.id, inicio: start, fim: end, prioridade: priority, posicao: Number(pos), motivo: reason.trim() } });
+        const result = await act('reschedule', {
+          value: {
+            numero: order.id,
+            inicio: start,
+            fim: end,
+            prioridade: priority,
+            posicao: Number(pos),
+            motivo: reason.trim(),
+          },
+        });
+        if (!result.ok) return;
         onClose();
         notify(`Programação da ${order.id} atualizada.`);
       }}
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit" disabled={!valid}>
+          <Button variant="primary" type="submit" disabled={!valid || state.saving}>
             Salvar alterações
           </Button>
         </>
@@ -235,16 +288,19 @@ function RegisterModal({ orderId, onClose }) {
       title={`Registrar produção · ${order.id}`}
       description={`${order.productName} · ${order.produced} de ${order.planned} un produzidas até agora`}
       onClose={onClose}
-      onSubmit={() => {
+      onSubmit={async () => {
         if (!valid) return;
-        act('registerProduction', { value: { numero: order.id, quantidade: qty, refugo: lost, data: date } });
+        const result = await act('registerProduction', {
+          value: { numero: order.id, quantidade: qty, refugo: lost, data: date },
+        });
+        if (!result.ok) return;
         onClose();
         notify(closes ? `Ordem ${order.id} concluída.` : `Produção registrada: ${total} de ${order.planned} un.`);
       }}
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit" icon="check" disabled={!valid}>
+          <Button variant="primary" type="submit" icon="check" disabled={!valid || state.saving}>
             Registrar
           </Button>
         </>
@@ -282,7 +338,7 @@ function RegisterModal({ orderId, onClose }) {
 }
 
 function CancelModal({ orderId, onClose }) {
-  const { model, act } = useStore();
+  const { model, state, act } = useStore();
   const { notify } = useNav();
   const order = model.orderById.get(orderId);
   const [reason, setReason] = useState('');
@@ -292,15 +348,19 @@ function CancelModal({ orderId, onClose }) {
       title={`Cancelar ${order.id}?`}
       description={`${order.productName} · ${order.produced} de ${order.planned} un produzidas`}
       onClose={onClose}
-      onSubmit={() => {
-        act('cancel', { id: order.id, reason: reason.trim() ? `Cancelada: ${reason.trim()}` : 'Ordem cancelada' });
+      onSubmit={async () => {
+        const result = await act('cancel', {
+          id: order.id,
+          reason: reason.trim() ? `Cancelada: ${reason.trim()}` : 'Ordem cancelada',
+        });
+        if (!result.ok) return;
         onClose();
         notify(`Ordem ${order.id} cancelada.`);
       }}
       footer={
         <>
           <Button onClick={onClose}>Manter ordem</Button>
-          <Button variant="danger" type="submit" icon="ban">
+          <Button variant="danger" type="submit" icon="ban" disabled={state.saving}>
             Cancelar ordem
           </Button>
         </>
@@ -317,59 +377,43 @@ function CancelModal({ orderId, onClose }) {
   );
 }
 
-function ResetModal({ onClose }) {
-  const { act } = useStore();
-  const { go, notify } = useNav();
-  return (
-    <Modal
-      title="Restaurar os dados originais?"
-      description="Recarrega os sete arquivos JSON e descarta tudo o que foi feito nesta sessão."
-      onClose={onClose}
-      onSubmit={() => {
-        act('reset');
-        onClose();
-        go('dashboard');
-        notify('Dados recarregados dos arquivos JSON.');
-      }}
-      footer={
-        <>
-          <Button onClick={onClose}>Continuar com as alterações</Button>
-          <Button variant="danger" type="submit" icon="reset">
-            Restaurar
-          </Button>
-        </>
-      }
-    >
-      <Callout tone="warning" title="Ordens criadas, registros de produção e reprogramações desta sessão serão perdidos." />
-    </Modal>
-  );
-}
-
 function ReferenceModal({ onClose }) {
   const { state, act } = useStore();
   const { notify } = useNav();
-  const [value, setValue] = useState(state.referenceDate);
+  const [value, setValue] = useState(state.referenceDate ?? '');
   return (
     <Modal
       title="Data de referência"
       description="É o “hoje” do sistema: define quais ordens estão atrasadas e quantos dias faltam para cada entrega."
       onClose={onClose}
-      onSubmit={() => {
+      onSubmit={async () => {
         if (!value) return;
-        act('setReferenceDate', { value });
+        const result = await act('setReferenceDate', { value });
+        if (!result.ok) return;
         onClose();
         notify(`Data de referência alterada para ${formatDateLong(value)}.`);
       }}
       footer={
         <>
-          <Button onClick={() => setValue(state.db.configuracao.data_referencia)}>Usar a data do estoque</Button>
-          <Button variant="primary" type="submit" disabled={!value}>
+          <Button
+            disabled={!state.referenceDate}
+            onClick={() => setValue(state.referenceDate ?? '')}
+          >
+            Usar data salva
+          </Button>
+          <Button variant="primary" type="submit" disabled={!value || state.saving}>
             Aplicar
           </Button>
         </>
       }
     >
-      <Field label="Data" hint={`Data da posição de estoque: ${formatDateLong(state.db.configuracao.data_referencia)}`} full>
+      <Field
+        label="Data"
+        hint={state.referenceDate
+          ? `Data salva no banco: ${formatDateLong(state.referenceDate)}`
+          : 'Ainda não há uma data de referência no banco.'}
+        full
+      >
         <input className="input" type="date" value={value} onChange={(event) => setValue(event.target.value)} required />
       </Field>
     </Modal>
@@ -383,7 +427,6 @@ export default function Modals() {
   if (modal.type === 'reschedule') return <RescheduleModal orderId={modal.orderId} onClose={closeModal} />;
   if (modal.type === 'register') return <RegisterModal orderId={modal.orderId} onClose={closeModal} />;
   if (modal.type === 'reference') return <ReferenceModal onClose={closeModal} />;
-  if (modal.type === 'reset') return <ResetModal onClose={closeModal} />;
   if (modal.type === 'cancel') return <CancelModal orderId={modal.orderId} onClose={closeModal} />;
   return null;
 }

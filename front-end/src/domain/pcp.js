@@ -92,10 +92,10 @@ export function buildModel(db, referenceDate) {
     const open = isOpenOrder(order);
     const remaining = Math.max(0, order.quantidade_planejada - order.quantidade_produzida);
     const progress = order.quantidade_planejada ? Math.min(1, order.quantidade_produzida / order.quantidade_planejada) : 0;
-    const late = open && order.data_fim_prevista < referenceDate;
+    const late = Boolean(referenceDate && open && order.data_fim_prevista < referenceDate);
     const dueRisk = Boolean(open && request && order.data_fim_prevista > request.data_entrega);
     const blockedStages = open ? product?.blockedStages ?? [] : [];
-    const daysToEnd = daysBetween(referenceDate, order.data_fim_prevista);
+    const daysToEnd = referenceDate ? daysBetween(referenceDate, order.data_fim_prevista) : null;
     return {
       id: order.numero,
       raw: order,
@@ -152,7 +152,7 @@ export function buildModel(db, referenceDate) {
       minimumLot: product?.minimumLot ?? 1,
       orderedAt: request.data_pedido,
       deliveryDate: request.data_entrega,
-      daysToDelivery: daysBetween(referenceDate, request.data_entrega),
+      daysToDelivery: referenceDate ? daysBetween(referenceDate, request.data_entrega) : null,
       priority: request.prioridade,
       status: request.status,
       pending,

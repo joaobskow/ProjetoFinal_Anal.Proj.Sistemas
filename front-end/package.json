@@ -5,7 +5,8 @@
   "description": "AgroPCP — aplicativo desktop para planejamento e controle da produção.",
   "main": "desktop/main.cjs",
   "scripts": {
-    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "dev": "concurrently -k -s first \"npm:dev:api\" \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 tcp:127.0.0.1:3001 && electron .\"",
+    "dev:api": "python ../back-end/run_api.py",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "desktop:dir": "npm run build && electron-builder --dir",

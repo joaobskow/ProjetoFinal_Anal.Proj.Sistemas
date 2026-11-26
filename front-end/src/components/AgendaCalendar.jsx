@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Card } from './ui.jsx';
 import Icon from './Icon.jsx';
 import { formatDate, plural } from '../domain/format.js';
@@ -29,6 +29,10 @@ const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const UPCOMING_DAYS = 7;
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const localToday = () => {
+  const date = new Date();
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
 
 const barTone = (order) => {
   if (order.late) return 'danger';
@@ -100,13 +104,17 @@ function buildUpcoming(orders, referenceDate) {
  * - `orders`: ordens abertas (já filtradas pela linha).
  */
 export default function AgendaCalendar({ orders, referenceDate, onOpen, onReschedule, compact = false, heading, headingActions }) {
-  const [month, setMonth] = useState(monthStart(referenceDate));
+  const calendarDate = referenceDate ?? localToday();
+  const [month, setMonth] = useState(() => monthStart(calendarDate));
+  useEffect(() => {
+    if (referenceDate) setMonth(monthStart(referenceDate));
+  }, [referenceDate]);
   const weeks = useMemo(() => buildWeeks(month), [month]);
-  const currentWeekIndex = Math.max(0, weeks.findIndex(({ start, days }) => referenceDate >= start && referenceDate <= days[6]));
+  const currentWeekIndex = Math.max(0, weeks.findIndex(({ start, days }) => calendarDate >= start && calendarDate <= days[6]));
   const visibleWeeks = compact
     ? weeks.slice(currentWeekIndex, currentWeekIndex + 3)
     : weeks;
-  const upcoming = useMemo(() => buildUpcoming(orders, referenceDate), [orders, referenceDate]);
+  const upcoming = useMemo(() => buildUpcoming(orders, calendarDate), [orders, calendarDate]);
   const title = capitalize(monthFormat.format(parse(month)));
 
   return (
@@ -122,7 +130,7 @@ export default function AgendaCalendar({ orders, referenceDate, onOpen, onResche
             <button type="button" className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mês anterior">
               <Icon name="back" size={16} />
             </button>
-            <Button size="sm" onClick={() => setMonth(monthStart(referenceDate))}>
+            <Button size="sm" onClick={() => setMonth(monthStart(calendarDate))}>
               Hoje
             </Button>
             <button type="button" className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Próximo mês">
@@ -147,7 +155,7 @@ export default function AgendaCalendar({ orders, referenceDate, onOpen, onResche
                     const outside = day.slice(0, 7) !== month.slice(0, 7);
                     const deliveries = [...new Map(orders.filter((order) => order.deliveryDate === day).map((order) => [order.requestId, order])).values()];
                     return (
-                      <div key={day} className={`agenda-cell ${outside ? 'is-outside' : ''} ${day === referenceDate ? 'is-today' : ''}`}>
+                      <div key={day} className={`agenda-cell ${outside ? 'is-outside' : ''} ${day === calendarDate ? 'is-today' : ''}`}>
                         <span className="agenda-day">{day.endsWith('-01') ? `1 ${monthLabel(day)}` : Number(day.slice(8))}</span>
                         {deliveries.map((order) => (
                           <span key={order.requestId} className="agenda-due" title={`Entrega do pedido ${order.requestId}`}>
@@ -191,7 +199,7 @@ export default function AgendaCalendar({ orders, referenceDate, onOpen, onResche
         </div>
       </Card>
 
-      {!compact && <Card title="Próximos 7 dias" description={`A partir de ${formatDate(referenceDate)}`} className="agenda-side">
+      {!compact && <Card title="Próximos 7 dias" description={`A partir de ${referenceDate ? formatDate(referenceDate) : 'hoje'}`} className="agenda-side">
         {upcoming.length ? (
           <ul className="agenda-upcoming">
             {upcoming.map((item) => (

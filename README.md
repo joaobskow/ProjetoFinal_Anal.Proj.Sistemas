@@ -45,9 +45,8 @@ O AgroPCP transforma pedidos de clientes em ordens de produção: calcula a nece
 |---|---|---|
 | Interface | React 19 + Vite | Implementada |
 | Aplicativo desktop | Electron + electron-builder (instalador NSIS, Windows x64) | Implementado |
-| Dados | Arquivos JSON locais | Em uso |
-| Backend / regras de negócio | Python | Planejado |
-| Banco de dados local | A definir | Planejado |
+| Banco de dados | PostgreSQL hospedado no Neon, acessado pela API | Implementado |
+| Backend / regras de negócio | Python + FastAPI | Implementado |
 | Protótipo | Figma | Concluído |
 | Gestão de tarefas | Trello | Em uso |
 
@@ -63,19 +62,17 @@ O AgroPCP transforma pedidos de clientes em ordens de produção: calcula a nece
 │   │   ├── components/      # Componentes de interface, ícones e linha do tempo (Gantt)
 │   │   ├── domain/          # Regras do PCP (pcp.js) e formatação (format.js)
 │   │   ├── state/           # Estado da aplicação (store.jsx) e navegação (nav.jsx)
-│   │   ├── data/
-│   │   │   ├── json/        # Dados usados pelo app e configuracao.json
-│   │   │   └── source.js    # Carga inicial a partir dos JSON
-│   │   └── services/        # api.js e pcpApi.js (contrato da futura API)
+│   │   ├── data/json/       # Arquivos históricos, não carregados pelo front-end
+│   │   └── services/        # cliente HTTP e métodos da API
 │   ├── AgroVale_JSON/       # Dados-fonte originais do projeto
 │   └── package.json
-├── back-end/                # Reservado para a API em Python
+├── back-end/                # API FastAPI, regras do PCP e conexão com Neon
 └── README.md
 ```
 
 ## Dados
 
-O app lê 7 arquivos JSON, no layout definido pelo professor, em `front-end/src/data/json/`:
+Os arquivos JSON abaixo permanecem em `front-end/src/data/json/` como fontes históricas do projeto. A interface em execução não os carrega: os dados vêm da API e do banco Neon.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -87,7 +84,7 @@ O app lê 7 arquivos JSON, no layout definido pelo professor, em `front-end/src/
 | `pedidos.json` | Pedidos de clientes |
 | `ordens_producao.json` | Ordens de produção |
 
-Para trocar os dados exibidos, edite esses arquivos mantendo os nomes e a estrutura de campos. A pasta `AgroVale_JSON/` guarda os dados-fonte originais.
+Os arquivos em `AgroVale_JSON/` guardam os dados-fonte originais.
 
 ## Como executar
 
@@ -116,15 +113,44 @@ npm run desktop:dist
 
 O instalador é gerado em `front-end/release/`. Para apenas testar o empacotamento sem instalador, use `npm run desktop:dir`.
 
-### Backend (opcional, quando disponível)
+### Backend
 
-Copie `front-end/.env.example` para `front-end/.env.local` e ajuste `VITE_API_URL`. Enquanto o backend não estiver conectado, a interface usa os JSON locais.
+Em outro terminal, instale e inicie a API:
+
+```powershell
+cd back-end
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Copie `back-end/.env.example` para `back-end/.env` e preencha `DATABASE_URL`
+com a connection string PostgreSQL do Neon. Mantenha esse arquivo privado. A
+API cria o esquema na primeira execução e lê somente os dados presentes no
+banco; não importa automaticamente os JSON. A documentação fica em
+`http://127.0.0.1:3001/docs`.
+
+O banco usa tabelas relacionais para clientes, pedidos, produtos, roteiros,
+materiais, estoque, recursos e ordens. Na migração de um banco legado, os
+registros existentes em `records` são convertidos para o novo esquema e
+preservados em `records_legacy`.
+
+Inicie a API manualmente se necessário:
+
+```powershell
+python run_api.py
+```
+
+No desenvolvimento normal, execute `npm run dev` em `front-end`; o comando
+inicia a API junto com o Vite e o Electron e encerra os processos ao fechar a
+janela. Copie `front-end/.env.example` para `front-end/.env.local` e mantenha
+`VITE_API_URL=http://localhost:3001/api`. A interface carrega os dados pela API
+e não usa os JSON locais como fallback.
 
 ## Próximos passos
 
-- Implementar o backend em Python e o banco de dados local.
-- Conectar as telas aos métodos de `pcpApi.js`.
-- Persistir a geração de ordens, o registro de produção e a reprogramação.
+- Conectar as telas e o estado da aplicação aos métodos de `pcpApi.js`.
 
 ## Links do projeto
 

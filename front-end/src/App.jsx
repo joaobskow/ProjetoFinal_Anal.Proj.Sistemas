@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Icon from './components/Icon.jsx';
-import { Segmented } from './components/ui.jsx';
+import { Button, Callout, Segmented } from './components/ui.jsx';
 import { useNav, useStore } from './state/context.js';
 import { formatDateLong, formatWeekday } from './domain/format.js';
 import Dashboard from './pages/Dashboard.jsx';
@@ -53,8 +53,8 @@ function useTheme() {
 }
 
 function Sidebar({ theme, toggleTheme }) {
-  const { model, state } = useStore();
-  const { route, go, openModal } = useNav();
+  const { model } = useStore();
+  const { route, go } = useNav();
   const active = parentPage[route.page] ?? route.page;
   const lateCount = model.openOrders.filter((order) => order.late).length;
   const pendingCount = model.requests.filter((request) => request.pending).length;
@@ -120,19 +120,6 @@ function Sidebar({ theme, toggleTheme }) {
         ))}
       </nav>
       <div className="sidebar-footer">
-        {state.dirty && (
-          <div className="session-note">
-            <span>
-              <i className="pulse" /> Alterações nesta sessão
-            </span>
-            <button
-              type="button"
-              onClick={() => openModal('reset')}
-            >
-              Restaurar
-            </button>
-          </div>
-        )}
         <button type="button" className="theme-toggle" onClick={toggleTheme}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
           {theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
@@ -168,7 +155,9 @@ function Topbar() {
         <span>
           <small>Data de referência</small>
           <strong>
-            {formatWeekday(state.referenceDate)} · {formatDateLong(state.referenceDate)}
+            {state.referenceDate
+              ? `${formatWeekday(state.referenceDate)} · ${formatDateLong(state.referenceDate)}`
+              : 'Não configurada'}
           </strong>
         </span>
         <Icon name="chevronDown" size={14} />
@@ -179,12 +168,41 @@ function Topbar() {
 
 export default function App() {
   const { route, toast, go, closeModal } = useNav();
+  const { state, refresh, clearError } = useStore();
   const [theme, toggleTheme] = useTheme();
   const Page = pages[route.page] ?? Dashboard;
+
+  if (!state.loaded) {
+    return (
+      <div className="api-loading" role={state.loading ? 'status' : 'alert'}>
+        {state.loading ? (
+          <p>Carregando dados do banco...</p>
+        ) : (
+          <Callout
+            tone="danger"
+            title="Não foi possível carregar os dados da API"
+            action={<Button onClick={refresh}>Tentar novamente</Button>}
+          >
+            {state.error}
+          </Callout>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <Sidebar theme={theme} toggleTheme={toggleTheme} />
       <main className="main">
+        {state.error && (
+          <Callout
+            tone="danger"
+            title="Falha ao sincronizar com a API"
+            action={<Button onClick={clearError}>Fechar</Button>}
+          >
+            {state.error}
+          </Callout>
+        )}
         <Topbar />
         <div className="page" key={`${route.page}-${route.id ?? ''}`}>
           <ErrorBoundary onHome={() => go('dashboard')}>

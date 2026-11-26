@@ -4,16 +4,17 @@ Aplicativo de planejamento e controle da produção feito em React e Electron, e
 
 ## Dados
 
-O app usa os arquivos JSON em `src/data/json/`: `pedidos.json`, `produtos.json`, `ordens_producao.json`, `estoque.json`, `materiais.json`, `estrutura_produtos.json` e `recursos.json`. Atualize esses arquivos mantendo os nomes e a estrutura de campos para trocar os dados exibidos. Os arquivos em `AgroVale_JSON/` são mantidos como dados-fonte do projeto.
+O front-end carrega os dados do endpoint `/api/pcp/dados`; a API lê e grava no PostgreSQL do Neon. O front-end não importa nem usa JSON como fallback. Os JSONs em `src/data/json/` e `AgroVale_JSON/` permanecem no repositório como fontes históricas, não como dados de execução.
 
-`src/data/source.js` carrega os JSON, `src/domain/pcp.js` relaciona os registros e calcula necessidades, faltas, atrasos e carga, e `src/state/store.jsx` guarda as alterações feitas durante o uso. `src/services/pcpApi.js` e `src/services/api.js` mantêm os métodos iniciais para a futura API em `../back-end/`; como os endpoints ainda não foram conectados, a interface usa os JSON locais.
+`src/state/store.jsx` busca o estado inicial na API e atualiza os dados após cada operação. `src/domain/pcp.js` calcula necessidades, faltas, atrasos e carga a partir dos dados recebidos. Se a API estiver indisponível, o app mostra um erro em vez de carregar dados locais.
 
 ## Desenvolvimento e build
 
 Execute os comandos abaixo dentro desta pasta:
 
-1. `npm install`
-2. `npm run dev` abre a janela desktop durante o desenvolvimento.
-3. `npm run desktop:dist` gera o instalador Windows em `release/`.
+1. Prepare o ambiente e configure `back-end/.env` conforme o README do backend.
+2. `npm install`
+3. `npm run dev` inicia a API, Vite e a janela desktop. Ao fechar a janela, os processos de desenvolvimento também são encerrados.
+4. `npm run desktop:dist` gera o instalador Windows em `release/`.
 
-Copie `.env.example` para `.env.local` e defina `VITE_API_URL` quando o back-end estiver disponível.
+O backend usa a porta 3001 durante o desenvolvimento. Copie `.env.example` para `.env.local` e mantenha `VITE_API_URL=http://localhost:3001/api`.

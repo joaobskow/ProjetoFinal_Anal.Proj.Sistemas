@@ -14,7 +14,7 @@ function ProgressRing({ value }) {
 }
 
 export default function OrderDetail({ id }) {
-  const { model, act } = useStore();
+  const { model, state, act } = useStore();
   const { back, go, openModal, notify } = useNav();
   const order = model.orderById.get(id);
   if (!order) return (
@@ -57,8 +57,10 @@ export default function OrderDetail({ id }) {
                 <Button
                   variant="primary"
                   icon="play"
-                  onClick={() => {
-                    act('release', { id: order.id });
+                  disabled={state.saving}
+                  onClick={async () => {
+                    const result = await act('release', { id: order.id });
+                    if (!result.ok) return;
                     notify(`Ordem ${order.id} liberada para a produção.`);
                   }}
                 >

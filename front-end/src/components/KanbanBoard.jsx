@@ -33,15 +33,17 @@ export default function KanbanBoard({ orders, finished }) {
   const [overColumn, setOverColumn] = useState(null);
   const [confirm, setConfirm] = useState(null);
 
-  const release = (order) => {
-    act('release', { id: order.id });
+  const release = async (order) => {
+    const result = await act('release', { id: order.id });
+    if (!result.ok) return false;
     notify(`Ordem ${order.id} liberada para a produção.`);
+    return true;
   };
 
   const requestRelease = (order) => {
     const shortages = order.needs.filter((need) => need.shortage);
     if (shortages.length) setConfirm({ order, shortages });
-    else release(order);
+    else void release(order);
   };
 
   const startProduction = (order) => {
@@ -207,9 +209,9 @@ export default function KanbanBoard({ orders, finished }) {
           title="Liberar mesmo com falta de material?"
           description={`A ordem ${confirm.order.id} reserva material no estoque ao ser liberada.`}
           onClose={() => setConfirm(null)}
-          onSubmit={() => {
-            release(confirm.order);
-            setConfirm(null);
+          onSubmit={async () => {
+            const released = await release(confirm.order);
+            if (released) setConfirm(null);
           }}
           footer={
             <>
