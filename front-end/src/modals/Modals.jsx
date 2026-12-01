@@ -1,13 +1,164 @@
 import { useMemo, useState } from 'react';
 import { useNav, useStore } from '../state/context.js';
 import { Button, Callout, Field, Modal } from '../components/ui.jsx';
-import { addDays, formatDateLong, formatNumber, labels, plural, remainingText } from '../domain/format.js';
+import { addDays, formatDateLong, formatNumber, labels, plural, remainingText, todayIso } from '../domain/format.js';
+import { plannedQuantityFor } from '../domain/pcp.js';
 
 const estimateDays = (product, quantity, resources) =>
   product?.route.reduce((sum, stage) => {
     const capacity = resources.find((resource) => resource.id === stage.resourceId)?.capacityHours ?? 8;
     return sum + Math.ceil((stage.minutes * quantity) / (capacity * 60));
   }, 0) ?? 0;
+
+function CreateRequestModal({ onClose }) {
+  const { model, state, act } = useStore();
+  const { go, matchesLine, notify } = useNav();
+  const activeProducts = useMemo(() => model.products.filter((product) => product.active), [model.products]);
+  const defaultProduct = activeProducts.find((product) => matchesLine(product.line)) ?? activeProducts[0] ?? null;
+  const knownClients = useMemo(
+    () => [...new Set(model.requests.map((request) => request.client).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [model.requests],
+  );
+
+  const [client, setClient] = useState('');
+  const [productId, setProductId] = useState(defaultProduct?.id ?? '');
+  const product = model.productById.get(productId) ?? defaultProduct;
+  const [quantity, setQuantity] = useState(1);
+  const [priority, setPriority] = useState('normal');
+  const [orderDate, setOrderDate] = useState(state.referenceDate ?? '');
+  const [deliveryDate, setDeliveryDate] = useState(state.referenceDate ? addDays(state.referenceDate, 15) : '');
+
+  const qty = Number(quantity) || 0;
+  const planned = product && qty > 0 ? plannedQuantityFor(qty, product.minimumLot) : 0;
+  const needs = useMemo(
+    () => (product && planned > 0 ? model.needsFor(product.id, planned) : []),
+    [model, product, planned],
+  );
+  const shortages = needs.filter((need) => need.shortage);
+
+  const errors = {
+    client: !client.trim() ? 'Informe o nome do cliente' : null,
+    quantity: !product
+      ? 'Cadastre um produto antes de cadastrar pedidos'
+      : !Number.isInteger(qty) || qty <= 0
+        ? 'Use um número inteiro maior que zero'
+        : null,
+    orderDate: !orderDate ? 'Informe a data do pedido' : null,
+    deliveryDate: !deliveryDate
+      ? 'Informe a data de entrega'
+      : orderDate && deliveryDate < orderDate
+        ? 'A entrega deve ser igual ou posterior à data do pedido'
+        : null,
+  };
+  const valid = Boolean(product && !Object.values(errors).some(Boolean));
+
+  if (!product) {
+    return (
+      <Modal title="Novo pedido" onClose={onClose} footer={<Button onClick={onClose}>Fechar</Button>}>
+        <Callout tone="info" title="Nenhum produto cadastrado">
+          Cadastre produtos ativos no banco antes de cadastrar pedidos.
+        </Callout>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      title="Novo pedido"
+      description="O pedido nasce como pendente e já calcula a necessidade de materiais pelo lote mínimo do produto."
+      onClose={onClose}
+      size="lg"
+      onSubmit={async () => {
+        if (!valid) return;
+        const result = await act('createRequest', {
+          value: {
+            cliente: client.trim(),
+            produto: product.id,
+            quantidade: qty,
+            prioridade: priority,
+            data_pedido: orderDate,
+            data_entrega: deliveryDate,
+          },
+        });
+        if (!result.ok) return;
+        const numero = result.value.id;
+        onClose();
+        notify(`Pedido ${numero} cadastrado.`);
+        go('pedido', numero);
+      }}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant="primary" type="submit" icon="plus" disabled={!valid || state.saving}>
+            Cadastrar pedido
+          </Button>
+        </>
+      }
+    >
+      <div className="form-grid">
+        <Field label="Cliente" full error={client === '' ? null : errors.client}>
+          <input
+            className="input"
+            list="clientes-cadastrados"
+            value={client}
+            onChange={(event) => setClient(event.target.value)}
+            placeholder="Ex.: Cooperativa Vale Verde"
+            autoFocus
+            required
+          />
+          <datalist id="clientes-cadastrados">
+            {knownClients.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="Produto" full>
+          <select className="select" value={product.id} onChange={(event) => setProductId(event.target.value)}>
+            {activeProducts.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.id} · {item.name} ({labels.line[item.line]?.toLowerCase() ?? 'sem linha'})
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Quantidade pedida"
+          error={errors.quantity}
+          hint={
+            planned > 0 && planned !== qty
+              ? `Lote mínimo ${product.minimumLot} un · a produzir: ${planned} un`
+              : `Lote mínimo ${product.minimumLot} un`
+          }
+        >
+          <input className="input" type="number" min="1" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+        </Field>
+        <Field label="Prioridade">
+          <select className="select" value={priority} onChange={(event) => setPriority(event.target.value)}>
+            <option value="alta">Alta</option>
+            <option value="normal">Normal</option>
+            <option value="baixa">Baixa</option>
+          </select>
+        </Field>
+        <Field label="Data do pedido" error={errors.orderDate}>
+          <input className="input" type="date" value={orderDate} onChange={(event) => setOrderDate(event.target.value)} required />
+        </Field>
+        <Field label="Entrega prometida" error={errors.deliveryDate}>
+          <input className="input" type="date" value={deliveryDate} onChange={(event) => setDeliveryDate(event.target.value)} required />
+        </Field>
+      </div>
+      {shortages.length > 0 && (
+        <Callout tone="danger" title="Saldo livre insuficiente">
+          {shortages.map((need) => `${need.name}: faltam ${formatNumber(need.missing)} ${need.unit}`).join(' · ')}. O pedido pode ser cadastrado, mas precisará de reposição antes da produção.
+        </Callout>
+      )}
+      {product.blockedStages.length > 0 && (
+        <Callout tone="warning" icon="wrench" title="Recurso em manutenção no roteiro">
+          {product.blockedStages.map((stage) => stage.resourceName).join(', ')} está parado.
+        </Callout>
+      )}
+    </Modal>
+  );
+}
 
 function CreateOrderModal({ requestId, onClose }) {
   const { model, state, act } = useStore();
@@ -380,11 +531,12 @@ function CancelModal({ orderId, onClose }) {
 function ReferenceModal({ onClose }) {
   const { state, act } = useStore();
   const { notify } = useNav();
-  const [value, setValue] = useState(state.referenceDate ?? '');
+  const today = todayIso();
+  const [value, setValue] = useState(state.referenceDate ?? today);
   return (
     <Modal
       title="Data de referência"
-      description="É o “hoje” do sistema: define quais ordens estão atrasadas e quantos dias faltam para cada entrega."
+      description="Atualizada automaticamente para o dia atual ao abrir o sistema. Se precisar simular outro cenário, informe outra data abaixo."
       onClose={onClose}
       onSubmit={async () => {
         if (!value) return;
@@ -396,10 +548,10 @@ function ReferenceModal({ onClose }) {
       footer={
         <>
           <Button
-            disabled={!state.referenceDate}
-            onClick={() => setValue(state.referenceDate ?? '')}
+            disabled={value === today}
+            onClick={() => setValue(today)}
           >
-            Usar data salva
+            Usar dia atual
           </Button>
           <Button variant="primary" type="submit" disabled={!value || state.saving}>
             Aplicar
@@ -410,8 +562,8 @@ function ReferenceModal({ onClose }) {
       <Field
         label="Data"
         hint={state.referenceDate
-          ? `Data salva no banco: ${formatDateLong(state.referenceDate)}`
-          : 'Ainda não há uma data de referência no banco.'}
+          ? `Data salva no banco: ${formatDateLong(state.referenceDate)} · Dia atual: ${formatDateLong(today)}`
+          : `Dia atual: ${formatDateLong(today)}`}
         full
       >
         <input className="input" type="date" value={value} onChange={(event) => setValue(event.target.value)} required />
@@ -423,6 +575,7 @@ function ReferenceModal({ onClose }) {
 export default function Modals() {
   const { modal, closeModal } = useNav();
   if (!modal) return null;
+  if (modal.type === 'createRequest') return <CreateRequestModal onClose={closeModal} />;
   if (modal.type === 'createOrder') return <CreateOrderModal requestId={modal.requestId} onClose={closeModal} />;
   if (modal.type === 'reschedule') return <RescheduleModal orderId={modal.orderId} onClose={closeModal} />;
   if (modal.type === 'register') return <RegisterModal orderId={modal.orderId} onClose={closeModal} />;

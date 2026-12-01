@@ -20,6 +20,15 @@ from .domain import build_model, is_open_order
 Priority = Literal["alta", "normal", "baixa"]
 
 
+class RequestCreate(BaseModel):
+    cliente: str
+    produto: str
+    quantidade: int = Field(gt=0)
+    prioridade: Priority = "normal"
+    data_pedido: date | None = None
+    data_entrega: date
+
+
 class OrderCreate(BaseModel):
     pedido: str | None = None
     produto: str
@@ -61,7 +70,8 @@ def create_app(
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        initialize_database(db_path)
+        if db_path is not None:
+            initialize_database(db_path)
         yield
 
     app = FastAPI(
@@ -130,6 +140,58 @@ def create_app(
     @app.get("/api/pcp/pedidos/{request_id}")
     def get_request(request_id: str) -> dict:
         return model_record("pedidos", request_id)
+
+    @app.post("/api/pcp/pedidos", status_code=201)
+    def create_request(body: RequestCreate) -> dict:
+        data = database()
+        client = body.cliente.strip()
+        if not client:
+            raise HTTPException(status_code=422, detail="Informe o nome do cliente.")
+        product = next(
+            (item for item in data["produtos"] if item["codigo"] == body.produto),
+            None,
+        )
+        if product is None or not product["ativo"]:
+            raise HTTPException(status_code=422, detail="Produto inexistente ou inativo.")
+
+        reference_date = data["configuracao"].get("data_referencia")
+        if body.data_pedido is not None:
+            ordered_at = body.data_pedido
+        elif reference_date is not None:
+            ordered_at = date.fromisoformat(reference_date)
+        else:
+            raise HTTPException(
+                status_code=409,
+                detail="Configure a data de referência antes de cadastrar pedidos.",
+            )
+        if body.data_entrega < ordered_at:
+            raise HTTPException(
+                status_code=422,
+                detail="A data de entrega deve ser igual ou posterior à data do pedido.",
+            )
+
+        max_number = max(
+            (
+                int(request["numero"].removeprefix("PED-"))
+                for request in data["pedidos"]
+                if request["numero"].startswith("PED-")
+                and request["numero"][4:].isdigit()
+            ),
+            default=0,
+        )
+        request_record = {
+            "numero": f"PED-{max_number + 1:04d}",
+            "cliente": client,
+            "produto": body.produto,
+            "quantidade": body.quantidade,
+            "data_pedido": ordered_at.isoformat(),
+            "data_entrega": body.data_entrega.isoformat(),
+            "prioridade": body.prioridade,
+            "status": "pendente",
+        }
+        with transaction(db_path) as connection:
+            write_record("pedidos", request_record, connection)
+        return model_record("pedidos", request_record["numero"])
 
     @app.get("/api/pcp/produtos")
     def get_products() -> list[dict]:

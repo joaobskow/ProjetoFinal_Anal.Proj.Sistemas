@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { todayIso } from '../domain/format.js';
 import { buildModel } from '../domain/pcp.js';
 import { pcpApi } from '../services/pcpApi.js';
 import { initialState, reducer } from './reducer.js';
@@ -10,11 +11,25 @@ export function StoreProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
   const model = useMemo(() => buildModel(state.db, state.referenceDate), [state.db, state.referenceDate]);
   const actionQueue = useRef(Promise.resolve());
+  const hasSyncedToday = useRef(false);
+  const lastAutoDate = useRef(null);
 
   const refresh = useCallback(async () => {
     dispatch({ type: 'loadStarted' });
     try {
-      const db = await pcpApi.getData();
+      let db = await pcpApi.getData();
+      if (!hasSyncedToday.current) {
+        const today = todayIso();
+        if (db.configuracao?.data_referencia !== today) {
+          await pcpApi.updateReferenceDate(today);
+          db = {
+            ...db,
+            configuracao: { ...db.configuracao, data_referencia: today },
+          };
+        }
+        hasSyncedToday.current = true;
+        lastAutoDate.current = today;
+      }
       dispatch({ type: 'loaded', db });
       return { ok: true };
     } catch (error) {
@@ -35,6 +50,9 @@ export function StoreProvider({ children }) {
             break;
           case 'reorder':
             result = await pcpApi.updateSchedule(payload.ids);
+            break;
+          case 'createRequest':
+            result = await pcpApi.createRequest(payload.value);
             break;
           case 'createOrder':
             result = await pcpApi.createOrder(payload.value);
@@ -83,6 +101,28 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    const checkDateRollover = () => {
+      if (!hasSyncedToday.current) return;
+      const today = todayIso();
+      if (lastAutoDate.current && today !== lastAutoDate.current) {
+        lastAutoDate.current = today;
+        act('setReferenceDate', { value: today });
+      }
+    };
+    const intervalId = window.setInterval(checkDateRollover, 60_000);
+    const onFocusOrVisible = () => {
+      if (!document.hidden) checkDateRollover();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [act]);
 
   const value = useMemo(
     () => ({ state, model, act, refresh, clearError }),

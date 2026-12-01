@@ -32,6 +32,14 @@ export const addDays = (iso, days) => {
   return date.toISOString().slice(0, 10);
 };
 
+export const todayIso = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export const remainingText = (count, unit = 'un') => `${count === 1 ? 'falta' : 'faltam'} ${count} ${unit}`;
 
 export const plural = (count, singular, pluralForm = `${singular}s`) => `${count} ${count === 1 ? singular : pluralForm}`;

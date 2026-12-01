@@ -5,6 +5,7 @@ export const pcpApi = {
   getDashboard: () => apiRequest('/pcp/dashboard'),
   getRequests: () => apiRequest('/pcp/pedidos'),
   getRequest: (id) => apiRequest(`/pcp/pedidos/${encodeURIComponent(id)}`),
+  createRequest: (value) => apiRequest('/pcp/pedidos', { method: 'POST', body: JSON.stringify(value) }),
   getProducts: () => apiRequest('/pcp/produtos'),
   getInventory: () => apiRequest('/pcp/estoque'),
   getResources: () => apiRequest('/pcp/recursos'),

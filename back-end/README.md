@@ -38,15 +38,7 @@ manualmente:
 python run_api.py
 ```
 
-Na primeira execução, a API cria o esquema relacional e registra a migração,
-mas não insere dados. Um banco novo ou vazio continua vazio; as consultas
-retornam coleções vazias e a data de referência fica sem configuração até ser
-gravada pela API.
-
-Se encontrar a tabela legada `records` ainda não migrada, a API migra somente
-os registros que já estão nela. Após validar a cópia, renomeia a tabela para
-`records_legacy`. A documentação interativa fica em
-`http://127.0.0.1:3001/docs`.
+O esquema relacional no PostgreSQL (Neon) já foi criado previamente de forma manual. Ao iniciar a API sem `db_path`, ela não executa criação ou migração de esquema — apenas se conecta às tabelas existentes via `DATABASE_URL`. A documentação interativa fica em `http://127.0.0.1:3001/docs`.
 
 ## Modelo de dados
 

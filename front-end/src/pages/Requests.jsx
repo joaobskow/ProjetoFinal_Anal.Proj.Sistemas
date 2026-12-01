@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNav, useStore } from '../state/context.js';
-import { Badge, Card, Code, PageHeader, Priority, RequestStatus, SearchInput, Segmented, Table, Toolbar } from '../components/ui.jsx';
+import { Badge, Button, Card, Code, PageHeader, Priority, RequestStatus, SearchInput, Segmented, Table, Toolbar } from '../components/ui.jsx';
 import { formatDate, labels } from '../domain/format.js';
 
 const statusFilters = [
@@ -13,7 +13,7 @@ const statusFilters = [
 
 export default function Requests() {
   const { model } = useStore();
-  const { go, matchesLine } = useNav();
+  const { go, matchesLine, openModal } = useNav();
   const [status, setStatus] = useState('pendente');
   const [priority, setPriority] = useState('todas');
   const [query, setQuery] = useState('');
@@ -35,6 +35,11 @@ export default function Requests() {
         eyebrow="Demanda"
         title="Pedidos de clientes"
         description="Cada pedido mostra se o estoque livre atende a quantidade a produzir, já arredondada pelo lote mínimo."
+        actions={
+          <Button variant="primary" icon="plus" onClick={() => openModal('createRequest')}>
+            Novo pedido
+          </Button>
+        }
       />
       <Toolbar>
         <Segmented

@@ -195,6 +195,57 @@ class PcpApiTests(unittest.TestCase):
         self.assertEqual(cancelled.status_code, 200)
         self.assertEqual(cancelled.json()["status"], "cancelada")
 
+    def test_create_request_persists_new_customer_and_uses_reference_date(self) -> None:
+        response = self.client.post(
+            "/api/pcp/pedidos",
+            json={
+                "cliente": "Cooperativa Nova Fronteira",
+                "produto": "P003",
+                "quantidade": 5,
+                "prioridade": "alta",
+                "data_entrega": "2026-12-20",
+            },
+        )
+
+        self.assertEqual(response.status_code, 201)
+        created = response.json()
+        self.assertEqual(created["id"], "PED-0013")
+        self.assertEqual(created["client"], "Cooperativa Nova Fronteira")
+        self.assertEqual(created["orderedAt"], "2026-11-03")
+        self.assertEqual(created["plannedQuantity"], 6)
+        self.assertEqual(created["status"], "pendente")
+
+        fetched = self.client.get("/api/pcp/pedidos/PED-0013")
+        self.assertEqual(fetched.status_code, 200)
+        self.assertEqual(fetched.json()["client"], "Cooperativa Nova Fronteira")
+
+    def test_create_request_reuses_existing_customer_and_validates_dates(self) -> None:
+        invalid = self.client.post(
+            "/api/pcp/pedidos",
+            json={
+                "cliente": "Cooperativa Vale Verde",
+                "produto": "P001",
+                "quantidade": 2,
+                "data_pedido": "2026-11-10",
+                "data_entrega": "2026-11-05",
+            },
+        )
+        self.assertEqual(invalid.status_code, 422)
+
+        valid = self.client.post(
+            "/api/pcp/pedidos",
+            json={
+                "cliente": "Cooperativa Vale Verde",
+                "produto": "P001",
+                "quantidade": 2,
+                "data_pedido": "2026-11-10",
+                "data_entrega": "2026-11-25",
+            },
+        )
+        self.assertEqual(valid.status_code, 201)
+        self.assertEqual(valid.json()["client"], "Cooperativa Vale Verde")
+        self.assertEqual(valid.json()["orderedAt"], "2026-11-10")
+
 
 if __name__ == "__main__":
     unittest.main()

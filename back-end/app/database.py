@@ -444,7 +444,16 @@ def write_record(
         _write_product(record, connection)
     elif collection == "pedidos":
         customer_name = record["cliente"].strip()
-        customer_id = _customer_id(customer_name)
+        existing_customer = _execute(
+            connection,
+            "SELECT customer_id FROM customers WHERE name = ?",
+            (customer_name,),
+        ).fetchone()
+        customer_id = (
+            existing_customer["customer_id"]
+            if existing_customer
+            else _customer_id(customer_name)
+        )
         _upsert(
             connection,
             "customers",

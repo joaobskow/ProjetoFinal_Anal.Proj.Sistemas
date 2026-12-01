@@ -1,171 +1,237 @@
 # AgroPCP
 
-Sistema de **Planejamento e Controle da Produção (PCP)** da empresa **AgroVale Implementos**, uma metalúrgica de implementos agrícolas. Projeto final da disciplina **Análise e Projeto de Sistemas** (UNISC), prof. Rafael Peiter.
+Sistema de **Planejamento e Controle da Produção (PCP)** desenvolvido para a empresa fictícia **AgroVale Implementos**, uma metalúrgica fabricante de implementos agrícolas.  
+Projeto final da disciplina **Análise e Projeto de Sistemas** (UNISC), ministrada pelo prof. Rafael Peiter.
 
-O AgroPCP transforma pedidos de clientes em ordens de produção: calcula a necessidade de materiais, verifica o estoque disponível, programa as ordens nos recursos produtivos e acompanha o andamento da produção. É um aplicativo desktop (Windows) feito em React e Electron.
+O **AgroPCP** transforma pedidos de clientes em ordens de produção: calcula a necessidade de materiais considerando perdas e lote mínimo, verifica o saldo livre em estoque, programa as ordens nos recursos produtivos e acompanha o apontamento da produção em um aplicativo desktop (Windows) construído com **React**, **Electron**, **FastAPI** e **PostgreSQL (Neon)**.
 
-## Integrantes
+---
+
+## Integrantes do grupo
 
 - Augusto Bittencourt
 - Dionatan Vaz Durigon
 - João Vitor Beskow
 - Natanael Zeminhani Lemos
 
-## Funcionalidades
+---
 
-- **Visão geral:** indicadores, linha do tempo das ordens abertas, lista do que requer atenção (faltas, atrasos, prazos, recursos parados, estoque mínimo) e carga dos recursos.
-- **Pedidos e detalhe do pedido:** necessidade de materiais com perdas e lote mínimo, verificação do saldo livre e geração de ordem de produção.
-- **Produtos e detalhe do produto:** roteiro de produção e estrutura (lista de materiais).
-- **Estoque:** disponível, reservado, saldo livre, nível em relação ao mínimo e alerta de estoque mínimo.
-- **Recursos:** capacidade diária, horas de carga restante e carga separada por linha de produção.
-- **Ordens de produção e detalhe da ordem:** andamento, liberação, registro de produção e refugo, reprogramação e cancelamento.
-- **Programação:** sequência de execução (arrastar ou setas), reprogramação de datas, prioridade e posição, e linha do tempo com a entrega de cada pedido.
-- **Linha de produção:** filtro global (Todas, Pesada, Leve) aplicado a todas as telas.
-- **Data de referência:** data base configurável (padrão 03/11/2026, em `configuracao.json`), usada para calcular ordens atrasadas e manter a demonstração reproduzível.
-- **Tema claro e escuro.**
+## Pré-requisitos e versões utilizadas
 
-## Regras de cálculo
+Para executar o projeto em um computador sem o ambiente instalado, são necessários:
 
-| Item | Regra |
-|---|---|
-| Quantidade a produzir | `ceil(pedido / lote) × lote` |
-| Necessário (material) | `qtd a produzir × qtd por unidade × (1 + perda%)` |
-| Saldo livre | `disponível − reservado` |
-| Horas necessárias | `qtd × minutos por unidade ÷ 60` |
-| Reservas | ordens com situação liberada ou em produção |
-| Atrasada | ordem aberta com `fim previsto < data de referência` (calculado, não gravado) |
-| Após a entrega | ordem aberta com `fim previsto > entrega do pedido` |
-| Abaixo do mínimo | `disponível < estoque mínimo` |
-| Carga do recurso | soma de `restante × minutos da etapa` das ordens abertas |
-| Progresso | `produzido ÷ planejado` |
-
-## Tecnologias
-
-| Camada | Tecnologia | Situação |
+| Componente | Versão / Especificação | Observação |
 |---|---|---|
-| Interface | React 19 + Vite | Implementada |
-| Aplicativo desktop | Electron + electron-builder (instalador NSIS, Windows x64) | Implementado |
-| Banco de dados | PostgreSQL hospedado no Neon, acessado pela API | Implementado |
-| Backend / regras de negócio | Python + FastAPI | Implementado |
-| Protótipo | Figma | Concluído |
-| Gestão de tarefas | Trello | Em uso |
+| **Git** | Qualquer versão recente | Clonagem do repositório |
+| **Node.js** | `20.19+` ou `22.12+` (testado com `22.16`) | Exigência do Vite 7 |
+| **npm** | `10+` | Gerenciador de pacotes do front-end e execução do script raiz |
+| **Python** | `3.10+` | Runtime do back-end e gerenciador `venv`/`pip` |
 
-## Estrutura do repositório
+### Principais bibliotecas e frameworks do projeto
 
-```
-.
-├── front-end/
-│   ├── desktop/             # Processo principal e preload do Electron
-│   ├── src/
-│   │   ├── pages/           # Telas (Dashboard, Requests, Orders, Schedule, ...)
-│   │   ├── modals/          # Nova ordem, reprogramar, registrar produção, data de referência
-│   │   ├── components/      # Componentes de interface, ícones e linha do tempo (Gantt)
-│   │   ├── domain/          # Regras do PCP (pcp.js) e formatação (format.js)
-│   │   ├── state/           # Estado da aplicação (store.jsx) e navegação (nav.jsx)
-│   │   ├── data/json/       # Arquivos históricos, não carregados pelo front-end
-│   │   └── services/        # cliente HTTP e métodos da API
-│   ├── AgroVale_JSON/       # Dados-fonte originais do projeto
-│   ├── .env.example
-│   └── package.json
-├── back-end/                # API FastAPI, regras do PCP e conexão com Neon
-│   ├── .env.example
-│   └── run_api.py
-├── scripts/                 # Preparação e inicialização do ambiente de desenvolvimento
-├── package.json             # Atalho npm para executar o desenvolvimento pela raiz
-└── README.md
-```
+- **Front-end e Desktop:** React `^19.2.0`, Vite `^7.1.0`, Electron `^39.0.0`, `electron-builder` `^26.0.12`.
+- **Back-end (API):** FastAPI `>=0.115,<1`, Uvicorn `>=0.34,<1`, `psycopg[binary]` `>=3.2,<4`, `python-dotenv` `>=1,<2`.
+- **Testes automatizados (dev):** `unittest` (biblioteca padrão do Python), `httpx` e `httpx2` (`back-end/requirements-dev.txt`).
 
-## Dados
+---
 
-Os arquivos JSON abaixo permanecem em `front-end/src/data/json/` como fontes históricas do projeto. A interface em execução não os carrega: os dados vêm da API e do banco Neon.
+## Passo a passo para instalação e execução
 
-| Arquivo | Conteúdo |
-|---|---|
-| `produtos.json` | 12 produtos com roteiro de produção |
-| `materiais.json` | 17 materiais |
-| `estrutura_produtos.json` | Estrutura de produto (lista de materiais) |
-| `estoque.json` | Saldos, reservas e estoque mínimo |
-| `recursos.json` | 5 recursos produtivos e capacidade |
-| `pedidos.json` | Pedidos de clientes |
-| `ordens_producao.json` | Ordens de produção |
-
-Os arquivos em `AgroVale_JSON/` guardam os dados-fonte originais.
-
-## Como executar
-
-### Pré-requisitos
-
-- [Node.js](https://nodejs.org/) 20.19+ ou 22.12+ (testado com 22.16, exigência do Vite 7)
-- npm 10 ou superior (com npm 11, os scripts de instalação do Electron e do esbuild estão liberados em `front-end/package.json`)
-- Python 3.10 ou superior
-- Git
-
-### Desenvolvimento
+### 1. Clonar o repositório
 
 ```bash
 git clone https://github.com/joaobskow/ProjetoFinal_Anal.Proj.Sistemas.git
 cd ProjetoFinal_Anal.Proj.Sistemas
+```
+
+### 2. Configurar variáveis e arquivos de ambiente
+
+Antes de iniciar o sistema, configure os arquivos de ambiente do back-end e do front-end:
+
+1. **Back-end (`back-end/.env`):** crie o arquivo `back-end/.env` com a string de conexão PostgreSQL do banco no **Neon** (mantenha esse arquivo fora do Git, pois ele contém credenciais):
+
+   ```env
+   DATABASE_URL=postgresql://usuario:senha@host-do-neon/nome-do-banco?sslmode=require
+   ```
+
+2. **Front-end (`front-end/.env.local`):** copie `front-end/.env.example` para `front-end/.env.local` (o comando `npm run dev` da raiz também cria esse arquivo automaticamente caso não exista):
+
+   ```powershell
+   Copy-Item front-end/.env.example front-end/.env.local
+   ```
+
+   Conteúdo esperado em `front-end/.env.local`:
+
+   ```env
+   VITE_API_URL=http://localhost:3001/api
+   ```
+
+### 3. Instalar dependências e iniciar o ambiente
+
+#### Opção A — Inicialização automática (recomendada)
+
+Na raiz do repositório, execute:
+
+```bash
 npm run dev
 ```
 
-O comando abre a janela do Electron com a interface React em modo de desenvolvimento.
-O script da raiz cria o ambiente virtual Python do back-end se necessário,
-instala dependências ausentes do Python e do front-end e inicia o aplicativo.
-Requer Node.js, npm, Python 3.10 ou superior e `DATABASE_URL` configurada em
-`back-end/.env`. Se os arquivos de ambiente não existirem, o script os cria a
-partir dos exemplos. Preencha a URL do Neon em `back-end/.env` antes de iniciar.
+O script `scripts/dev.mjs` automatiza toda a preparação e inicialização do ambiente:
+- verifica as versões de Node.js, npm e Python;
+- cria o ambiente virtual Python em `back-end/.venv` (caso não exista) e instala as dependências de `back-end/requirements.txt`;
+- instala as dependências Node.js em `front-end/` (caso ainda não estejam instaladas);
+- cria `front-end/.env.local` a partir de `front-end/.env.example` (se ausente) e valida a existência de `DATABASE_URL` em `back-end/.env`;
+- inicia simultaneamente a API FastAPI (`http://127.0.0.1:3001`), o servidor Vite (`http://127.0.0.1:5173`) e a janela desktop do Electron.
 
-### Gerar o instalador (Windows)
+#### Opção B — Instalação manual por camada
 
-```bash
-npm --prefix front-end run desktop:dist
-```
+Se preferir instalar e subir cada camada separadamente (em dois terminais):
 
-O instalador é gerado em `front-end/release/`. Para apenas testar o
-empacotamento sem instalador, use `npm --prefix front-end run desktop:dir`.
-
-### API e banco de dados
-
-O código da API FastAPI em `back-end/` faz parte deste repositório e pode ser
-versionado no Git. O PostgreSQL e os dados ficam no Neon, fora do repositório.
-A URL de conexão é uma credencial: mantenha-a em `back-end/.env`, que é
-ignorado pelo Git; não publique esse arquivo nem cole a URL em código ou
-documentação. O arquivo `back-end/.env.example` é apenas um modelo sem segredo.
+**Terminal 1 — Back-end (`back-end/`):**
 
 ```powershell
 cd back-end
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env
-```
-
-Preencha `DATABASE_URL` em `back-end/.env` com a connection string PostgreSQL
-do Neon. A API cria o esquema na primeira execução e lê somente os dados
-presentes no banco; não importa automaticamente os JSON. A documentação fica
-em `http://127.0.0.1:3001/docs`.
-
-O banco usa tabelas relacionais para clientes, pedidos, produtos, roteiros,
-materiais, estoque, recursos e ordens. Na migração de um banco legado, os
-registros existentes em `records` são convertidos para o novo esquema e
-preservados em `records_legacy`.
-
-Para iniciar somente a API manualmente, a partir de `back-end/`:
-
-```powershell
 python run_api.py
 ```
 
-No uso normal, `npm run dev` na raiz inicia a API junto com o Vite e o
-Electron. A interface carrega os dados pela API e não usa os JSON locais como
-fallback.
+**Terminal 2 — Front-end (`front-end/`):**
 
+```powershell
+cd front-end
+npm install
+npm run dev
+```
+
+A documentação interativa da API (Swagger UI) fica disponível em `http://127.0.0.1:3001/docs` e a verificação de saúde em `GET /api/health`.
+
+### 4. Banco de dados e carga dos JSONs
+
+O esquema relacional do PostgreSQL no **Neon** foi criado previamente de forma manual (`customers`, `customer_orders`, `products`, `product_route_steps`, `product_components`, `materials`, `inventory`, `resources`, `production_orders`, `production_entries`, `system_configuration` e `schema_migrations`). A API **não** cria nem altera o esquema do PostgreSQL durante a execução — ela se conecta diretamente às tabelas existentes via `DATABASE_URL`. *(A inicialização automática em `initialize_database()` é executada apenas nos bancos SQLite temporários da suíte de testes.)*
+
+- **Banco já populado (Neon do grupo):** ao configurar a `DATABASE_URL`, a aplicação já lê e grava os dados diretamente no PostgreSQL, sem carregar os JSONs locais em tempo de execução.
+- **Carga inicial a partir dos JSONs (caso utilize outro banco já com as tabelas criadas e vazias):** os arquivos de carga estão versionados em `front-end/src/data/json/` (`recursos.json`, `materiais.json`, `produtos.json`, `pedidos.json`, `estrutura_produtos.json`, `estoque.json`, `ordens_producao.json` e `configuracao.json`). Para popular um banco vazio usando os helpers do próprio projeto, execute o código abaixo no Python dentro de `back-end/` (com o `.venv` ativado):
+
+  ```python
+  import json
+  from dotenv import load_dotenv
+  from app.database import SEED_DIRECTORY, SEED_FILES, transaction, write_record
+
+  load_dotenv()
+
+  with transaction() as connection:
+      for collection in ("recursos", "materiais", "produtos", "pedidos", "estrutura", "estoque", "ordens"):
+          records = json.loads((SEED_DIRECTORY / SEED_FILES[collection]).read_text(encoding="utf-8"))
+          for record in records:
+              write_record(collection, record, connection)
+      config = json.loads((SEED_DIRECTORY / SEED_FILES["configuracao"]).read_text(encoding="utf-8"))
+      write_record("configuracao", {**config, "id": "configuracao"}, connection)
+  ```
+
+### 5. Testes automatizados e geração do instalador
+
+**Executar os testes do back-end** (usam banco SQLite temporário isolado, a partir de `back-end/`):
+
+```powershell
+pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+```
+
+**Gerar o build de produção e o instalador Windows (NSIS)** a partir da raiz:
+
+```bash
+npm --prefix front-end run desktop:dist
+```
+
+O instalador será gerado em `front-end/release/`. Para testar o empacotamento sem gerar o instalador, execute `npm --prefix front-end run desktop:dir`.
+
+---
+
+## Estrutura de pastas do projeto
+
+```text
+.
+├── back-end/                    # API REST em FastAPI, regras do PCP e persistência no PostgreSQL (Neon).
+│   ├── app/                     # Módulos principais da API, modelo de domínio e acesso ao banco de dados.
+│   └── tests/                   # Suíte de testes automatizados dos endpoints e da migração do banco.
+├── front-end/                   # Aplicação desktop construída com React, Vite e Electron.
+│   ├── AgroVale_JSON/           # Arquivos JSON originais de levantamento do caso de estudo.
+│   ├── desktop/                 # Processo principal (main.cjs) e script de preload da janela Electron.
+│   └── src/                     # Código-fonte da interface web/desktop em React.
+│       ├── components/          # Componentes reutilizáveis de UI, ícones, tabela, calendário e Gantt.
+│       ├── data/json/           # Arquivos JSON usados como base de carga inicial e referência histórica.
+│       ├── domain/              # Regras de cálculo do PCP no cliente e utilitários de formatação.
+│       ├── modals/              # Modais de operação (novo pedido, nova ordem, produção, reprogramação e data).
+│       ├── pages/               # Telas do sistema (visão geral, pedidos, ordens, programação, produtos, estoque e recursos).
+│       ├── services/            # Cliente HTTP e funções de comunicação com os endpoints da API.
+│       └── state/               # Gerenciamento de estado global, fila de ações e navegação entre telas.
+├── scripts/                     # Script de preparação do ambiente e inicialização conjunta do projeto.
+├── package.json                 # Atalho na raiz para iniciar o ambiente completo via `npm run dev`.
+└── README.md                    # Documentação principal com instruções de instalação, arquitetura e uso de IA.
+```
+
+---
+
+## Funcionalidades do sistema
+
+- **Visão geral:** indicadores gerenciais, linha do tempo das ordens abertas, alertas de atenção (falta de material, atrasos, risco de entrega, recursos em manutenção e estoque abaixo do mínimo) e carga por recurso.
+- **Pedidos e detalhe do pedido:** cadastro de novos pedidos de clientes (`+ Novo pedido`), listagem com filtros de situação/prioridade/busca, cálculo da necessidade de materiais com perdas e lote mínimo, verificação do saldo livre e geração de ordem de produção.
+- **Produtos e detalhe do produto:** catálogo de produtos ativos com roteiro de produção e estrutura de materiais (BOM).
+- **Estoque:** controle de quantidade disponível, reservada, saldo livre, estoque mínimo e alertas de reposição.
+- **Recursos:** capacidade diária em horas, carga restante em aberto e distribuição por linha de produção.
+- **Ordens de produção e detalhe da ordem:** criação, liberação, apontamento de produção e refugo, reprogramação e cancelamento.
+- **Programação:** ordenação da sequência de execução (arrastar ou setas), reprogramação de datas/prioridade/posição e gráfico de Gantt com comparação frente à data de entrega.
+- **Linha de produção:** filtro global (`Todas`, `Pesada`, `Leve`) aplicado em todas as telas.
+- **Data de referência:** sincronizada automaticamente com o dia atual ao abrir o sistema (e na virada de dia), mantendo a opção manual para simular outras datas.
+- **Tema claro e escuro:** alternância persistida localmente na interface.
+
+---
+
+## Regras de cálculo do PCP
+
+| Item | Regra |
+|---|---|
+| Quantidade a produzir | `ceil(pedido / lote_minimo) × lote_minimo` |
+| Necessário (material) | `qtd_a_produzir × qtd_por_unidade × (1 + perda%)` |
+| Saldo livre | `disponível − reservado` |
+| Horas necessárias | `qtd × minutos_por_unidade ÷ 60` |
+| Ordens abertas | Ordens com situação `planejada`, `liberada` ou `em_producao` |
+| Atrasada | Ordem aberta com `fim_previsto < data_referencia` |
+| Após a entrega | Ordem aberta com `fim_previsto > data_entrega_do_pedido` |
+| Abaixo do mínimo | `disponível < estoque_minimo` |
+| Carga do recurso | Soma de `restante × minutos_da_etapa` das ordens abertas |
+| Progresso da ordem | `produzido ÷ planejado` |
+
+---
+
+## Uso de IA
+
+Em conformidade com as diretrizes da disciplina, o grupo utilizou ferramentas de Inteligência Artificial como apoio ao desenvolvimento de forma crítica e transparente:
+
+- **Ferramenta e modelo utilizados:**
+  - **Google Antigravity** (com modelo **Gemini**), utilizado diretamente no ambiente de desenvolvimento do repositório.
+  *(Caso o grupo também tenha utilizado outras ferramentas complementares durante o levantamento ou estudo de caso, como ChatGPT/Figma AI, adicione-as aqui para manter alinhamento com o documento de estudo de caso.)*
+- **Finalidades de uso:**
+  - Estruturação e geração inicial de massa de dados em JSON (`AgroVale_JSON` / `src/data/json/`) coerentes com o domínio metalúrgico/agrícola.
+  - Apoio na escrita e refatoração de código no front-end (componentes React, modais e integração Electron) e no back-end (rotas FastAPI, modelo de domínio e persistência SQL no PostgreSQL/SQLite).
+  - Implementação de novas funcionalidades e ajustes (cadastro de novos pedidos integrado ao banco e atualização automática da data de referência).
+  - Apoio na escrita de testes automatizados (`back-end/tests/`) e na formatação desta documentação (`README.md`).
+- **Revisão, validação e correções realizadas pelo grupo:**
+  - **Revisão manual das regras de negócio:** todas as fórmulas do PCP (arredondamento por lote mínimo, cálculo de perda na estrutura de produtos, saldo livre e sinalização de atraso/risco de entrega) foram conferidas manualmente frente aos requisitos da empresa fictícia.
+  - **Validação prática do sistema:** os fluxos foram testados ponta a ponta no aplicativo Electron conectado à API local (`http://127.0.0.1:3001/docs`) e ao banco PostgreSQL no Neon, além da execução dos testes automatizados com SQLite isolado.
+  - **Correções efetuadas:** o grupo realizou ajustes após revisão do código gerado, incluindo a separação estrutural entre front-end e back-end, correções de empacotamento/execução no Electron, tratamento na camada de banco para reutilizar clientes existentes sem violar a restrição `UNIQUE(name)` ao cadastrar novos pedidos, e ajuste na sincronização automática da data de referência para usar o fuso horário local sem sobrescrever simulações manuais feitas na sessão.
+
+---
 
 ## Links do projeto
 
-- Protótipo (Figma): [Projeto Final Anál. Proj. Sistemas](https://www.figma.com/design/vMEFhY4YRPuULu6EoY3RVu/Projeto-Final-Anál.-Proj.-Sistemas?t=uvsYldlGcNwQHk16-1)
-- Gestão de tarefas (Trello): [Trello](https://trello.com/invite/b/6adf57f8c927a350614db426/ATTI5f5de082e38fe67dc719c7086c6662cfE865FED1/projeto-anal-proj-sistemas)
-- Documentação (Google Docs): [Projeto Final - Docs ](https://docs.google.com/document/d/1U2CdJ5d7HSKThf1hgOce_oOHP-b2E2a9MM8U5CLR6kU/edit?usp=sharing)
+- **Protótipo (Figma):** [Projeto Final Anál. Proj. Sistemas](https://www.figma.com/design/vMEFhY4YRPuULu6EoY3RVu/Projeto-Final-Anál.-Proj.-Sistemas?t=uvsYldlGcNwQHk16-1)
+- **Gestão de tarefas (Trello):** [Quadro no Trello](https://trello.com/invite/b/6adf57f8c927a350614db426/ATTI5f5de082e38fe67dc719c7086c6662cfE865FED1/projeto-anal-proj-sistemas)
+- **Documentação (Google Docs):** [Projeto Final - Docs](https://docs.google.com/document/d/1U2CdJ5d7HSKThf1hgOce_oOHP-b2E2a9MM8U5CLR6kU/edit?usp=sharing)
+
+---
 
 ## Cronograma da disciplina
 
