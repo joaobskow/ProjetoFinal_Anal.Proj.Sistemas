@@ -4,6 +4,5 @@ dist/
 release/
 *.log
 back-end/data/
-back-end/.env
 __pycache__/
 *.py[cod]
