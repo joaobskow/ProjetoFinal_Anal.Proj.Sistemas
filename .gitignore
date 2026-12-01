@@ -1,7 +1,7 @@
 node_modules/
+.venv/
 dist/
 release/
-.env.local
 *.log
 back-end/data/
 back-end/.env

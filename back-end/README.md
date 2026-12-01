@@ -4,9 +4,21 @@ API construída com FastAPI e PostgreSQL hospedado no Neon. O banco é a fonte
 de verdade: a API lê e grava nele, sem carregar dados de demonstração dos JSON
 do front-end.
 
+O código da API é versionado neste repositório. O banco e seus dados ficam no
+Neon, e a URL de conexão deve permanecer em `back-end/.env`, ignorado pelo Git.
+Não envie credenciais ao repositório; `back-end/.env.example` contém apenas um
+modelo sem segredo.
+
 ## Executar
 
 Requer Python 3.10 ou superior e um banco criado no Neon.
+
+Para executar o aplicativo completo, use `npm run dev` na raiz do repositório.
+O script cria o ambiente virtual se necessário, instala dependências ausentes
+e inicia a API, o Vite e o Electron. Se `back-end/.env` não existir, ele será
+criado a partir de `.env.example`; preencha `DATABASE_URL` para continuar.
+
+Para instalar e iniciar somente a API manualmente:
 
 ```powershell
 cd back-end
@@ -66,9 +78,9 @@ operações de ordens e configuração à API. Após cada gravação, busca nova
 os dados do banco. Configure `VITE_API_URL=http://localhost:3001/api` em
 `front-end/.env.local`; em desenvolvimento, esse endereço também é o padrão.
 
-Para iniciar a API e o aplicativo Electron juntos, configure `back-end/.env`,
-instale as dependências Python e execute `npm run dev` na pasta `front-end`.
-Fechar a janela do aplicativo encerra a API e o Vite.
+Para iniciar a API e o aplicativo Electron juntos, configure `back-end/.env` e
+execute `npm run dev` na raiz. Fechar a janela do aplicativo encerra a API e o
+Vite.
 
 ## Testes
 

@@ -65,8 +65,13 @@ O AgroPCP transforma pedidos de clientes em ordens de produção: calcula a nece
 │   │   ├── data/json/       # Arquivos históricos, não carregados pelo front-end
 │   │   └── services/        # cliente HTTP e métodos da API
 │   ├── AgroVale_JSON/       # Dados-fonte originais do projeto
+│   ├── .env.example
 │   └── package.json
 ├── back-end/                # API FastAPI, regras do PCP e conexão com Neon
+│   ├── .env.example
+│   └── run_api.py
+├── scripts/                 # Preparação e inicialização do ambiente de desenvolvimento
+├── package.json             # Atalho npm para executar o desenvolvimento pela raiz
 └── README.md
 ```
 
@@ -90,32 +95,42 @@ Os arquivos em `AgroVale_JSON/` guardam os dados-fonte originais.
 
 ### Pré-requisitos
 
-- [Node.js](https://nodejs.org/) 20.19 ou superior (testado com 22.16, exigência do Vite 7)
-- npm 10 ou superior (com npm 11, os scripts de instalação do Electron e do esbuild já estão liberados em `allowScripts` no `package.json`)
+- [Node.js](https://nodejs.org/) 20.19+ ou 22.12+ (testado com 22.16, exigência do Vite 7)
+- npm 10 ou superior (com npm 11, os scripts de instalação do Electron e do esbuild estão liberados em `front-end/package.json`)
+- Python 3.10 ou superior
 - Git
 
 ### Desenvolvimento
 
 ```bash
 git clone https://github.com/joaobskow/ProjetoFinal_Anal.Proj.Sistemas.git
-cd ProjetoFinal_Anal.Proj.Sistemas/front-end
-npm install
+cd ProjetoFinal_Anal.Proj.Sistemas
 npm run dev
 ```
 
 O comando abre a janela do Electron com a interface React em modo de desenvolvimento.
+O script da raiz cria o ambiente virtual Python do back-end se necessário,
+instala dependências ausentes do Python e do front-end e inicia o aplicativo.
+Requer Node.js, npm, Python 3.10 ou superior e `DATABASE_URL` configurada em
+`back-end/.env`. Se os arquivos de ambiente não existirem, o script os cria a
+partir dos exemplos. Preencha a URL do Neon em `back-end/.env` antes de iniciar.
 
 ### Gerar o instalador (Windows)
 
 ```bash
-npm run desktop:dist
+npm --prefix front-end run desktop:dist
 ```
 
-O instalador é gerado em `front-end/release/`. Para apenas testar o empacotamento sem instalador, use `npm run desktop:dir`.
+O instalador é gerado em `front-end/release/`. Para apenas testar o
+empacotamento sem instalador, use `npm --prefix front-end run desktop:dir`.
 
-### Backend
+### API e banco de dados
 
-Em outro terminal, instale e inicie a API:
+O código da API FastAPI em `back-end/` faz parte deste repositório e pode ser
+versionado no Git. O PostgreSQL e os dados ficam no Neon, fora do repositório.
+A URL de conexão é uma credencial: mantenha-a em `back-end/.env`, que é
+ignorado pelo Git; não publique esse arquivo nem cole a URL em código ou
+documentação. O arquivo `back-end/.env.example` é apenas um modelo sem segredo.
 
 ```powershell
 cd back-end
@@ -125,32 +140,26 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Copie `back-end/.env.example` para `back-end/.env` e preencha `DATABASE_URL`
-com a connection string PostgreSQL do Neon. Mantenha esse arquivo privado. A
-API cria o esquema na primeira execução e lê somente os dados presentes no
-banco; não importa automaticamente os JSON. A documentação fica em
-`http://127.0.0.1:3001/docs`.
+Preencha `DATABASE_URL` em `back-end/.env` com a connection string PostgreSQL
+do Neon. A API cria o esquema na primeira execução e lê somente os dados
+presentes no banco; não importa automaticamente os JSON. A documentação fica
+em `http://127.0.0.1:3001/docs`.
 
 O banco usa tabelas relacionais para clientes, pedidos, produtos, roteiros,
 materiais, estoque, recursos e ordens. Na migração de um banco legado, os
 registros existentes em `records` são convertidos para o novo esquema e
 preservados em `records_legacy`.
 
-Inicie a API manualmente se necessário:
+Para iniciar somente a API manualmente, a partir de `back-end/`:
 
 ```powershell
 python run_api.py
 ```
 
-No desenvolvimento normal, execute `npm run dev` em `front-end`; o comando
-inicia a API junto com o Vite e o Electron e encerra os processos ao fechar a
-janela. Copie `front-end/.env.example` para `front-end/.env.local` e mantenha
-`VITE_API_URL=http://localhost:3001/api`. A interface carrega os dados pela API
-e não usa os JSON locais como fallback.
+No uso normal, `npm run dev` na raiz inicia a API junto com o Vite e o
+Electron. A interface carrega os dados pela API e não usa os JSON locais como
+fallback.
 
-## Próximos passos
-
-- Conectar as telas e o estado da aplicação aos métodos de `pcpApi.js`.
 
 ## Links do projeto
 
