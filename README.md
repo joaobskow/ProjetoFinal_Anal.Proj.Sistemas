@@ -1,7 +1,7 @@
 # AgroPCP
 
-Sistema de **Planejamento e Controle da Produção (PCP)** desenvolvido para a empresa fictícia **AgroVale Implementos**, uma metalúrgica fabricante de implementos agrícolas.  
-Projeto final da disciplina **Análise e Projeto de Sistemas** (UNISC), ministrada pelo prof. Rafael Peiter.
+Sistema de **Planejamento e Controle da Produção (PCP)** que desenvolvemos para a empresa fictícia **AgroVale Implementos**, uma metalúrgica fabricante de implementos agrícolas.  
+Este é o nosso projeto final da disciplina **Análise e Projeto de Sistemas** (UNISC), ministrada pelo prof. Rafael Peiter.
 
 O **AgroPCP** transforma pedidos de clientes em ordens de produção: calcula a necessidade de materiais considerando perdas e lote mínimo, verifica o saldo livre em estoque, programa as ordens nos recursos produtivos e acompanha o apontamento da produção em um aplicativo desktop (Windows) construído com **React**, **Electron**, **FastAPI** e **PostgreSQL (Neon)**.
 
@@ -109,9 +109,9 @@ A documentação interativa da API (Swagger UI) fica disponível em `http://127.
 
 ### 4. Banco de dados e carga dos JSONs
 
-O esquema relacional do PostgreSQL no **Neon** foi criado previamente de forma manual (`customers`, `customer_orders`, `products`, `product_route_steps`, `product_components`, `materials`, `inventory`, `resources`, `production_orders`, `production_entries`, `system_configuration` e `schema_migrations`). A API **não** cria nem altera o esquema do PostgreSQL durante a execução — ela se conecta diretamente às tabelas existentes via `DATABASE_URL`. *(A inicialização automática em `initialize_database()` é executada apenas nos bancos SQLite temporários da suíte de testes.)*
+Criamos manualmente o esquema relacional do PostgreSQL no **Neon** (`customers`, `customer_orders`, `products`, `product_route_steps`, `product_components`, `materials`, `inventory`, `resources`, `production_orders`, `production_entries`, `system_configuration` e `schema_migrations`). A API **não** cria nem altera o esquema do PostgreSQL durante a execução — ela se conecta diretamente às tabelas existentes via `DATABASE_URL`. *(A inicialização automática em `initialize_database()` é executada apenas nos bancos SQLite temporários da suíte de testes.)*
 
-- **Banco já populado (Neon do grupo):** ao configurar a `DATABASE_URL`, a aplicação já lê e grava os dados diretamente no PostgreSQL, sem carregar os JSONs locais em tempo de execução.
+- **Banco já populado (o nosso Neon):** ao configurar a `DATABASE_URL`, a aplicação já lê e grava os dados diretamente no PostgreSQL, sem carregar os JSONs locais em tempo de execução.
 - **Carga inicial a partir dos JSONs (caso utilize outro banco já com as tabelas criadas e vazias):** os arquivos de carga estão versionados em `front-end/src/data/json/` (`recursos.json`, `materiais.json`, `produtos.json`, `pedidos.json`, `estrutura_produtos.json`, `estoque.json`, `ordens_producao.json` e `configuracao.json`). Para popular um banco vazio usando os helpers do próprio projeto, execute o código abaixo no Python dentro de `back-end/` (com o `.venv` ativado):
 
   ```python
@@ -182,7 +182,7 @@ O instalador será gerado em `front-end/release/`. Para testar o empacotamento s
 - **Estoque:** controle de quantidade disponível, reservada, saldo livre, estoque mínimo e alertas de reposição.
 - **Recursos:** capacidade diária em horas, carga restante em aberto e distribuição por linha de produção.
 - **Ordens de produção e detalhe da ordem:** criação, liberação, apontamento de produção e refugo, reprogramação e cancelamento.
-- **Programação:** ordenação da sequência de execução (arrastar ou setas), reprogramação de datas/prioridade/posição e gráfico de Gantt com comparação frente à data de entrega.
+- **Programação:** três visões das ordens abertas. **Quadro:** arrastar a ordem entre as situações (planejada, liberada, em produção). **Agenda:** ordens por data com a entrega de cada pedido. **Sequência:** ordem de execução, alterada arrastando ou pelas setas. Datas, prioridade e posição mudam em `Reprogramar`.
 - **Linha de produção:** filtro global (`Todas`, `Pesada`, `Leve`) aplicado em todas as telas.
 - **Data de referência:** sincronizada automaticamente com o dia atual ao abrir o sistema (e na virada de dia), mantendo a opção manual para simular outras datas.
 - **Tema claro e escuro:** alternância persistida localmente na interface.
@@ -208,20 +208,21 @@ O instalador será gerado em `front-end/release/`. Para testar o empacotamento s
 
 ## Uso de IA
 
-Em conformidade com as diretrizes da disciplina, o grupo utilizou ferramentas de Inteligência Artificial como apoio ao desenvolvimento de forma crítica e transparente:
+Seguindo as diretrizes da disciplina, usamos ferramentas de Inteligência Artificial como apoio ao desenvolvimento, de forma crítica e transparente:
 
-- **Ferramenta e modelo utilizados:**
-  - **Google Antigravity** (com modelo **Gemini**), utilizado diretamente no ambiente de desenvolvimento do repositório.
-  *(Caso o grupo também tenha utilizado outras ferramentas complementares durante o levantamento ou estudo de caso, como ChatGPT/Figma AI, adicione-as aqui para manter alinhamento com o documento de estudo de caso.)*
+- **Ferramentas e modelos que usamos:**
+  - **Google Antigravity** (com modelo **Gemini**), direto no ambiente de desenvolvimento do repositório.
+  - **Claude Code** (Anthropic), com o modelo **Claude Opus 5.5**: redesenho da interface, testes de cenários, correções e revisão deste README.
+  - **OpenAI Codex:** apoio na geração e revisão de código.
 - **Finalidades de uso:**
   - Estruturação e geração inicial de massa de dados em JSON (`AgroVale_JSON` / `src/data/json/`) coerentes com o domínio metalúrgico/agrícola.
   - Apoio na escrita e refatoração de código no front-end (componentes React, modais e integração Electron) e no back-end (rotas FastAPI, modelo de domínio e persistência SQL no PostgreSQL/SQLite).
   - Implementação de novas funcionalidades e ajustes (cadastro de novos pedidos integrado ao banco e atualização automática da data de referência).
   - Apoio na escrita de testes automatizados (`back-end/tests/`) e na formatação desta documentação (`README.md`).
-- **Revisão, validação e correções realizadas pelo grupo:**
-  - **Revisão manual das regras de negócio:** todas as fórmulas do PCP (arredondamento por lote mínimo, cálculo de perda na estrutura de produtos, saldo livre e sinalização de atraso/risco de entrega) foram conferidas manualmente frente aos requisitos da empresa fictícia.
-  - **Validação prática do sistema:** os fluxos foram testados ponta a ponta no aplicativo Electron conectado à API local (`http://127.0.0.1:3001/docs`) e ao banco PostgreSQL no Neon, além da execução dos testes automatizados com SQLite isolado.
-  - **Correções efetuadas:** o grupo realizou ajustes após revisão do código gerado, incluindo a separação estrutural entre front-end e back-end, correções de empacotamento/execução no Electron, tratamento na camada de banco para reutilizar clientes existentes sem violar a restrição `UNIQUE(name)` ao cadastrar novos pedidos, e ajuste na sincronização automática da data de referência para usar o fuso horário local sem sobrescrever simulações manuais feitas na sessão.
+- **Como revisamos, validamos e corrigimos o que foi gerado:**
+  - **Revisão manual das regras de negócio:** conferimos à mão todas as fórmulas do PCP (arredondamento por lote mínimo, cálculo de perda na estrutura de produtos, saldo livre e sinalização de atraso/risco de entrega) com os requisitos da empresa fictícia.
+  - **Validação prática do sistema:** testamos os fluxos ponta a ponta no aplicativo Electron conectado à API local (`http://127.0.0.1:3001/docs`) e ao banco PostgreSQL no Neon, e rodamos os testes automatizados com SQLite isolado.
+  - **Correções que fizemos:** depois de revisar o código gerado, separamos a estrutura entre front-end e back-end, corrigimos o empacotamento e a execução no Electron, tratamos a camada de banco para reutilizar clientes existentes sem violar a restrição `UNIQUE(name)` ao cadastrar novos pedidos e ajustamos a sincronização automática da data de referência para usar o fuso horário local sem sobrescrever simulações manuais feitas na sessão.
 
 ---
 
