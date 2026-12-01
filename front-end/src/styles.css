@@ -2599,6 +2599,27 @@ tr.is-warning td:first-child {
   }
 }
 
+.btn.is-loading {
+  cursor: progress;
+  opacity: 1;
+}
+
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 700ms linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .modal {
   width: min(560px, 100%);
   max-height: calc(100vh - 48px);

@@ -57,7 +57,7 @@ export default function OrderDetail({ id }) {
                 <Button
                   variant="primary"
                   icon="play"
-                  disabled={state.saving}
+                  loading={state.saving}
                   onClick={async () => {
                     const result = await act('release', { id: order.id });
                     if (!result.ok) return;

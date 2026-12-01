@@ -30,10 +30,16 @@ export function OrderFlags({ order }) {
   );
 }
 
-export function Button({ variant = 'secondary', icon, children, size, type = 'button', ...props }) {
+export function Button({ variant = 'secondary', icon, children, size, type = 'button', loading = false, disabled, ...props }) {
   return (
-    <button type={type} className={`btn btn-${variant} ${size ? `btn-${size}` : ''}`} {...props}>
-      {icon && <Icon name={icon} size={size === 'sm' ? 14 : 16} />}
+    <button
+      type={type}
+      className={`btn btn-${variant} ${size ? `btn-${size}` : ''} ${loading ? 'is-loading' : ''}`}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...props}
+    >
+      {loading ? <span className="btn-spinner" aria-hidden="true" /> : icon && <Icon name={icon} size={size === 'sm' ? 14 : 16} />}
       {children}
     </button>
   );

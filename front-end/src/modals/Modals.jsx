@@ -89,7 +89,7 @@ function CreateRequestModal({ onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit" icon="plus" disabled={!valid || state.saving}>
+          <Button variant="primary" type="submit" icon="plus" disabled={!valid || state.saving} loading={state.saving}>
             Cadastrar pedido
           </Button>
         </>
@@ -252,7 +252,7 @@ function CreateOrderModal({ requestId, onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit" icon="plus" disabled={!valid || state.saving}>
+          <Button variant="primary" type="submit" icon="plus" disabled={!valid || state.saving} loading={state.saving}>
             Criar ordem
           </Button>
         </>
@@ -380,7 +380,7 @@ function RescheduleModal({ orderId, onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit" disabled={!valid || state.saving}>
+          <Button variant="primary" type="submit" disabled={!valid || state.saving} loading={state.saving}>
             Salvar alterações
           </Button>
         </>
@@ -451,7 +451,7 @@ function RegisterModal({ orderId, onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit" icon="check" disabled={!valid || state.saving}>
+          <Button variant="primary" type="submit" icon="check" disabled={!valid || state.saving} loading={state.saving}>
             Registrar
           </Button>
         </>
@@ -511,7 +511,7 @@ function CancelModal({ orderId, onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Manter ordem</Button>
-          <Button variant="danger" type="submit" icon="ban" disabled={state.saving}>
+          <Button variant="danger" type="submit" icon="ban" loading={state.saving}>
             Cancelar ordem
           </Button>
         </>
@@ -553,7 +553,7 @@ function ReferenceModal({ onClose }) {
           >
             Usar dia atual
           </Button>
-          <Button variant="primary" type="submit" disabled={!value || state.saving}>
+          <Button variant="primary" type="submit" disabled={!value || state.saving} loading={state.saving}>
             Aplicar
           </Button>
         </>
